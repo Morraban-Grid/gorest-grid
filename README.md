@@ -89,3 +89,7 @@ Requires Go and Docker.
 ## Stack
 
 Go 1.27 (1.27.5 or later), `net/http`, PostgreSQL 18, `pgx`, `goose`, `testcontainers-go`, k6, Docker Compose.
+
+## License
+
+[MIT](LICENSE)
