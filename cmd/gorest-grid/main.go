@@ -12,8 +12,10 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/Morraban-Grid/gorest-grid/internal/auth"
 	"github.com/Morraban-Grid/gorest-grid/internal/config"
 	"github.com/Morraban-Grid/gorest-grid/internal/httpapi"
+	"github.com/Morraban-Grid/gorest-grid/internal/service"
 	"github.com/Morraban-Grid/gorest-grid/internal/store/postgres"
 )
 
@@ -51,6 +53,11 @@ func run(ctx context.Context, args []string, getenv func(string) string) error {
 		return nil
 	}
 
+	keys, err := auth.ParseKeys(cfg.APIKeys)
+	if err != nil {
+		return fmt.Errorf("configuration: GOREST_API_KEYS: %w", err)
+	}
+
 	store, err := postgres.Open(ctx, cfg.DatabaseURL)
 	if err != nil {
 		return err
@@ -62,7 +69,13 @@ func run(ctx context.Context, args []string, getenv func(string) string) error {
 		return fmt.Errorf("listen: %w", err)
 	}
 	logger.Info("listening", "address", listener.Addr().String())
-	if err := httpapi.Serve(ctx, listener, httpapi.NewRouter(logger, store), shutdownGrace); err != nil {
+	router := httpapi.NewRouter(httpapi.Dependencies{
+		Logger:    logger,
+		Readiness: store,
+		Keys:      keys,
+		Slots:     service.NewSlots(store),
+	})
+	if err := httpapi.Serve(ctx, listener, router, shutdownGrace); err != nil {
 		return err
 	}
 	logger.Info("stopped")

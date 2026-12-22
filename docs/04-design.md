@@ -93,6 +93,8 @@ Every `GOREST_SWEEP_INTERVAL` (default 1 s) it picks up to 100 slots with overdu
 
 `Authorization: Bearer <key>`. Keys are configured as `GOREST_API_KEYS=<client_id>:<role>:<sha256 hex>,...`. Keys must be randomly generated (at least 32 bytes), which is why an unsalted fast hash is acceptable.
 
+A path ID that is not a UUID returns 400 `invalid_request`.
+
 Another client's hold or reservation returns 404, not 403, so IDs cannot be probed.
 
 ## Errors
@@ -103,6 +105,7 @@ Another client's hold or reservation returns 404, not 403, so IDs cannot be prob
 | 401 | `unauthorized` |
 | 403 | `forbidden` |
 | 404 | `not_found` |
+| 405 | `method_not_allowed` |
 | 409 | `insufficient_capacity`, `client_limit_exceeded`, `slot_closed`, `slot_started`, `hold_released`, `hold_confirmed`, `capacity_conflict` |
 | 410 | `hold_expired` |
 | 413 | `payload_too_large` |
@@ -116,7 +119,7 @@ Another client's hold or reservation returns 404, not 403, so IDs cannot be prob
 | Variable | Default |
 |---|---|
 | `GOREST_DATABASE_URL` | required |
-| `GOREST_API_KEYS` | required |
+| `GOREST_API_KEYS` | required by `serve` |
 | `GOREST_HTTP_ADDR` | `:8080` |
 | `GOREST_SWEEP_INTERVAL` | `1s` |
 | `GOREST_LOG_LEVEL` | `info` |

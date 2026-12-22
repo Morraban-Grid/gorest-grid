@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 )
@@ -13,11 +14,20 @@ import (
 type Store struct {
 	pool          *pgxpool.Pool
 	schemaVersion int64
+	now           func() time.Time // nil means the database clock
+}
+
+// Option configures a Store.
+type Option func(*Store)
+
+// WithClock replaces the database clock. Only tests use it (ADR-004).
+func WithClock(now func() time.Time) Option {
+	return func(s *Store) { s.now = now }
 }
 
 // Open creates a connection pool. It does not require the database to be
 // reachable yet; use Ready to check that.
-func Open(ctx context.Context, url string) (*Store, error) {
+func Open(ctx context.Context, url string, options ...Option) (*Store, error) {
 	version, err := latestVersion()
 	if err != nil {
 		return nil, err
@@ -31,7 +41,20 @@ func Open(ctx context.Context, url string) (*Store, error) {
 	if err != nil {
 		return nil, fmt.Errorf("create pool: %w", err)
 	}
-	return &Store{pool: pool, schemaVersion: version}, nil
+	store := &Store{pool: pool, schemaVersion: version}
+	for _, option := range options {
+		option(store)
+	}
+	return store, nil
+}
+
+// fixedTime returns the injected time, or nil to let the database decide.
+func (s *Store) fixedTime() *time.Time {
+	if s.now == nil {
+		return nil
+	}
+	t := s.now()
+	return &t
 }
 
 // Close releases the connections.

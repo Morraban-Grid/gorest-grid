@@ -7,6 +7,8 @@ import (
 	"log/slog"
 	"net/http"
 	"time"
+
+	"github.com/Morraban-Grid/gorest-grid/internal/domain"
 )
 
 const readinessTimeout = 2 * time.Second
@@ -16,8 +18,20 @@ type ReadinessChecker interface {
 	Ready(ctx context.Context) error
 }
 
+// Dependencies are the collaborators of the HTTP layer.
+type Dependencies struct {
+	Logger    *slog.Logger
+	Readiness ReadinessChecker
+	Keys      Authenticator
+	Slots     SlotService
+}
+
 // NewRouter builds the HTTP handler of the service.
-func NewRouter(logger *slog.Logger, readiness ReadinessChecker) http.Handler {
+func NewRouter(deps Dependencies) http.Handler {
+	logger := deps.Logger
+	api := http.NewServeMux()
+	slotHandlers{logger: logger, slots: deps.Slots}.register(api)
+
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) {
 		writeStatus(w, http.StatusOK, `{"status":"ok"}`)
@@ -25,7 +39,7 @@ func NewRouter(logger *slog.Logger, readiness ReadinessChecker) http.Handler {
 	mux.HandleFunc("GET /readyz", func(w http.ResponseWriter, r *http.Request) {
 		ctx, cancel := context.WithTimeout(r.Context(), readinessTimeout)
 		defer cancel()
-		if err := readiness.Ready(ctx); err != nil {
+		if err := deps.Readiness.Ready(ctx); err != nil {
 			// The cause is logged, not returned, to avoid leaking internals.
 			logger.WarnContext(ctx, "not ready", "error", err)
 			writeStatus(w, http.StatusServiceUnavailable, `{"status":"unavailable"}`)
@@ -33,8 +47,43 @@ func NewRouter(logger *slog.Logger, readiness ReadinessChecker) http.Handler {
 		}
 		writeStatus(w, http.StatusOK, `{"status":"ready"}`)
 	})
-	return withRequestLog(logger, mux)
+	// Everything under /v1 is authenticated, including unknown routes.
+	mux.Handle("/v1/", authenticate(deps.Keys, problemRoutes(api)))
+
+	return withRequestLog(logger, withRecover(logger, problemRoutes(mux)))
 }
+
+// problemRoutes replaces the plain text 404 and 405 answers of ServeMux with
+// problem documents (FR-16).
+func problemRoutes(mux *http.ServeMux) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		handler, pattern := mux.Handler(r)
+		if pattern != "" {
+			mux.ServeHTTP(w, r)
+			return
+		}
+		probe := &discardWriter{header: http.Header{}, status: http.StatusOK}
+		handler.ServeHTTP(probe, r)
+		switch probe.status {
+		case http.StatusNotFound:
+			writeProblem(w, r, domain.CodeNotFound, "no such resource")
+		case http.StatusMethodNotAllowed:
+			w.Header().Set("Allow", probe.header.Get("Allow"))
+			writeProblem(w, r, codeMethodNotAllowed, "method not allowed on this resource")
+		default: // path cleaning redirects
+			handler.ServeHTTP(w, r)
+		}
+	})
+}
+
+type discardWriter struct {
+	header http.Header
+	status int
+}
+
+func (d *discardWriter) Header() http.Header         { return d.header }
+func (d *discardWriter) Write(b []byte) (int, error) { return len(b), nil }
+func (d *discardWriter) WriteHeader(status int)      { d.status = status }
 
 func writeStatus(w http.ResponseWriter, code int, body string) {
 	w.Header().Set("Content-Type", "application/json")

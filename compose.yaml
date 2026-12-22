@@ -6,6 +6,8 @@ x-app: &app
   image: gorest-grid:dev
   environment:
     GOREST_DATABASE_URL: postgres://gorest:${GOREST_DB_PASSWORD:-gorest-dev}@db:5432/gorest?sslmode=disable
+    # Public development keys: dev-admin-key and dev-client-key. Never use them outside this machine.
+    GOREST_API_KEYS: ${GOREST_API_KEYS:-dev-admin:admin:df76ff796f70d2c9cb055ea6280553caa27eda26b70e01082c160de75a05a4a9,dev-client:client:4fc9d2f6da4b6b39fa13514aa754487bad47cd32abdd09815e76039f6fc113a7}
     GOREST_LOG_LEVEL: ${GOREST_LOG_LEVEL:-info}
 
 services:

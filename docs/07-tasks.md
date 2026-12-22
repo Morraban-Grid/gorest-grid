@@ -20,9 +20,9 @@ Each task includes its tests. Done means: listed cases pass, lint is clean, docs
 
 | Task | Description | Depends on | Test cases |
 |---|---|---|---|
-| [ ] T-06 | Authentication, roles, problem responses, body limits | T-04 | TC-60, 61, 63, 64 |
-| [ ] T-07 | Integration test harness, controllable clock, invariant helper | T-05 | |
-| [ ] T-08 | Create, read, list slots | T-06, T-07 | TC-01, 02, 03 |
+| [x] T-06 | Authentication, roles, problem responses, body limits | T-04 | TC-60, 61, 63, 64 |
+| [x] T-07 | Integration test harness, controllable clock, invariant helper | T-05 | |
+| [x] T-08 | Create, read, list slots | T-06, T-07 | TC-01, 02, 03 |
 
 ## M3: Holds (core)
 

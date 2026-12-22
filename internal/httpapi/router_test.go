@@ -30,8 +30,10 @@ func TestProbes(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			router := NewRouter(slog.New(slog.DiscardHandler),
-				readinessFunc(func(context.Context) error { return tt.err }))
+			router := NewRouter(Dependencies{
+				Logger:    slog.New(slog.DiscardHandler),
+				Readiness: readinessFunc(func(context.Context) error { return tt.err }),
+			})
 			rec := httptest.NewRecorder()
 			router.ServeHTTP(rec, httptest.NewRequestWithContext(t.Context(), http.MethodGet, tt.path, nil))
 
@@ -47,8 +49,7 @@ func TestProbes(t *testing.T) {
 
 func TestRequestLog(t *testing.T) {
 	var logs bytes.Buffer
-	router := NewRouter(slog.New(slog.NewJSONHandler(&logs, nil)),
-		readinessFunc(func(context.Context) error { return nil }))
+	router := NewRouter(Dependencies{Logger: slog.New(slog.NewJSONHandler(&logs, nil))})
 
 	for _, tt := range []struct {
 		sent     string

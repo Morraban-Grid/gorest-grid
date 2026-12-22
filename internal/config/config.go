@@ -10,6 +10,7 @@ import (
 // Config holds the runtime settings.
 type Config struct {
 	DatabaseURL string
+	APIKeys     string // hashed keys; parsed by the auth package
 	HTTPAddr    string
 	LogLevel    slog.Level
 }
@@ -19,6 +20,7 @@ type Config struct {
 func Load(getenv func(string) string) (Config, error) {
 	cfg := Config{
 		DatabaseURL: getenv("GOREST_DATABASE_URL"),
+		APIKeys:     getenv("GOREST_API_KEYS"),
 		HTTPAddr:    getenv("GOREST_HTTP_ADDR"),
 		LogLevel:    slog.LevelInfo,
 	}

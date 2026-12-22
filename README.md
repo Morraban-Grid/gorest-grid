@@ -4,7 +4,7 @@ A REST API, written in Go, for reservations with **temporary inventory holds**.
 
 A client places a hold on limited inventory (seats, appointment times, rental units), has a short window to confirm it, and loses it automatically if it does not. The service guarantees that inventory is never oversold, however many requests compete for it.
 
-> **Status: foundation (milestone M1).** The service starts, migrates its database and answers health checks. The reservation endpoints are not implemented yet. See the [task plan](docs/07-tasks.md).
+> **Status: slots (milestone M2).** Slots can be created, read and listed with API key authentication. Holds and reservations are not implemented yet. See the [task plan](docs/07-tasks.md).
 
 ## Core flow
 
@@ -23,6 +23,15 @@ Requires Docker.
 make up                              # PostgreSQL, migrations, API on localhost:8080
 curl localhost:8080/readyz
 make down
+```
+
+Docker Compose accepts two **development keys**, `dev-admin-key` and `dev-client-key`. They are public: set your own `GOREST_API_KEYS` anywhere else.
+
+```bash
+curl -X POST localhost:8080/v1/slots \
+  -H 'Authorization: Bearer dev-admin-key' -H 'Content-Type: application/json' \
+  -d '{"name":"Section A","capacity":100}'
+curl localhost:8080/v1/slots -H 'Authorization: Bearer dev-client-key'
 ```
 
 Set `GOREST_PORT` or `GOREST_DB_PORT` (see [.env.example](.env.example)) if the default ports are taken.

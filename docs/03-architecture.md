@@ -27,11 +27,13 @@ Dependencies point inward. `domain` imports only the standard library and does n
 
 ## Layout
 
-`domain`, `service`, `sweeper`, `test` and `load` are added by later milestones.
+`sweeper`, `test` and `load` are added by later milestones.
 
 ```
 cmd/gorest-grid/          main: serve | migrate
 internal/config/
+internal/auth/             API keys and roles
+internal/testsupport/      test-only helpers
 internal/domain/
 internal/service/
 internal/store/postgres/  includes migrations/
