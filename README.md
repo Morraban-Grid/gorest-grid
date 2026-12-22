@@ -4,7 +4,7 @@ A REST API, written in Go, for reservations with **temporary inventory holds**.
 
 A client places a hold on limited inventory (seats, appointment times, rental units), has a short window to confirm it, and loses it automatically if it does not. The service guarantees that inventory is never oversold, however many requests compete for it.
 
-> **Status: specification phase.** No application code exists yet. See the [task plan](docs/07-tasks.md).
+> **Status: foundation (milestone M1).** The service starts, migrates its database and answers health checks. The reservation endpoints are not implemented yet. See the [task plan](docs/07-tasks.md).
 
 ## Core flow
 
@@ -14,6 +14,28 @@ POST /v1/holds/{holdId}/confirm -> reservation (confirmed)
 DELETE /v1/holds/{holdId}       -> units returned immediately
 (no action)                     -> hold expires, units returned
 ```
+
+## Run locally
+
+Requires Docker.
+
+```bash
+make up                              # PostgreSQL, migrations, API on localhost:8080
+curl localhost:8080/readyz
+make down
+```
+
+Set `GOREST_PORT` or `GOREST_DB_PORT` (see [.env.example](.env.example)) if the default ports are taken.
+
+## Develop
+
+Requires Go and Docker.
+
+| Command | Does |
+|---|---|
+| `make test` | All tests with the race detector |
+| `make test-unit` | Tests that need no Docker |
+| `make check` | Lint, tests, coverage, vulnerability scan, contract validation, image build |
 
 ## Documentation
 
@@ -28,6 +50,6 @@ DELETE /v1/holds/{holdId}       -> units returned immediately
 | [Test cases](docs/06-test-cases.md) | Cases and requirement traceability |
 | [Tasks](docs/07-tasks.md) | Milestones and ordered work items |
 
-## Planned stack
+## Stack
 
-Go 1.27, `net/http`, PostgreSQL 18, `pgx`, `goose`, `testcontainers-go`, k6, Docker Compose.
+Go 1.27 (1.27.5 or later), `net/http`, PostgreSQL 18, `pgx`, `goose`, `testcontainers-go`, k6, Docker Compose.

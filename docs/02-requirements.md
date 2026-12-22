@@ -53,6 +53,6 @@ Performance figures are targets to verify with load tests, on a developer machin
 | NFR-07 | Resilience | Database waits are bounded (lock 2 s, statement 5 s); exceeding them returns 503 with `Retry-After`. |
 | NFR-08 | Security | API keys are stored only as hashes, compared in constant time and never logged. SQL is always parameterized. Request bodies are limited to 16 KiB. |
 | NFR-09 | Observability | JSON logs with request ID; metrics for requests, latency, hold outcomes and expirations. |
-| NFR-10 | Maintainability | Line coverage at least 90% for domain and service packages; lint, race detector and vulnerability scan pass in CI. |
+| NFR-10 | Maintainability | Line coverage at least 90% for domain and service packages; lint, race detector and vulnerability scan pass in `make check`. |
 | NFR-11 | Operability | Configuration by environment variables; graceful shutdown within 15 s; migrations are a separate, explicit command. |
 | NFR-12 | Portability | Runs on Linux (amd64, arm64) as a non-root container. |

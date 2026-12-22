@@ -1,0 +1,44 @@
+// Package httpapi exposes the service over HTTP.
+package httpapi
+
+import (
+	"context"
+	"io"
+	"log/slog"
+	"net/http"
+	"time"
+)
+
+const readinessTimeout = 2 * time.Second
+
+// ReadinessChecker reports whether the service can handle traffic.
+type ReadinessChecker interface {
+	Ready(ctx context.Context) error
+}
+
+// NewRouter builds the HTTP handler of the service.
+func NewRouter(logger *slog.Logger, readiness ReadinessChecker) http.Handler {
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) {
+		writeStatus(w, http.StatusOK, `{"status":"ok"}`)
+	})
+	mux.HandleFunc("GET /readyz", func(w http.ResponseWriter, r *http.Request) {
+		ctx, cancel := context.WithTimeout(r.Context(), readinessTimeout)
+		defer cancel()
+		if err := readiness.Ready(ctx); err != nil {
+			// The cause is logged, not returned, to avoid leaking internals.
+			logger.WarnContext(ctx, "not ready", "error", err)
+			writeStatus(w, http.StatusServiceUnavailable, `{"status":"unavailable"}`)
+			return
+		}
+		writeStatus(w, http.StatusOK, `{"status":"ready"}`)
+	})
+	return withRequestLog(logger, mux)
+}
+
+func writeStatus(w http.ResponseWriter, code int, body string) {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(code)
+	// A write error means the client went away; there is nothing left to do.
+	_, _ = io.WriteString(w, body)
+}

@@ -1,6 +1,6 @@
 # Test cases
 
-Levels: U unit, I integration, A API, C concurrency, E end to end, L load, R review or CI check.
+Levels: U unit, I integration, A API, C concurrency, E end to end, L load, R review or build check.
 
 Unless stated otherwise, the slot is open, has capacity 10 and `max_per_client` 10.
 
@@ -95,7 +95,7 @@ Slots in this section, and in the load tests, set `max_per_client` equal to `cap
 |---|---|---|---|
 | TC-70 | L | 200 holds/s on one slot | p99 < 150 ms |
 | TC-71 | L | 500 slot reads/s | p99 < 50 ms |
-| TC-72 | R | CI on amd64 and arm64 image | Builds; runs as non-root |
+| TC-72 | R | `make image` for amd64 and arm64 | Builds; runs as non-root |
 | TC-73 | R | Fresh clone, `docker compose up` | API ready after the migrate step |
 
 ## Traceability
@@ -137,6 +137,6 @@ Slots in this section, and in the load tests, set `max_per_client` equal to `cap
 | NFR-07 | TC-65 |
 | NFR-08 | TC-60, TC-63, TC-67 (hashing, constant time and SQL parameters by review) |
 | NFR-09 | TC-67 |
-| NFR-10 | CI gates in the test strategy |
+| NFR-10 | Quality gates in the test strategy |
 | NFR-11 | TC-68, TC-73 |
 | NFR-12 | TC-72 |

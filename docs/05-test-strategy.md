@@ -19,10 +19,13 @@ SQL locking behavior is never tested against a mock or SQLite.
 
 - **Time:** tests inject a controllable clock; no `sleep` to wait for expiry.
 - **Invariant check:** after every integration, concurrency and end-to-end test, a shared helper asserts that `held` and `confirmed` match the sums of the underlying rows and do not exceed `capacity`.
-- **Concurrency:** repeated with `-count=20` in CI and run with `-race`. Passing once proves little.
+- **Concurrency:** repeated with `-count=20` and run with `-race`. Passing once proves little.
 - **Two instances:** concurrency tests use two server instances with separate connection pools.
 - **Proof the tests can fail:** during development, remove the `FOR UPDATE` clause once and confirm the oversell test fails.
 
-## CI quality gates
+## Quality gates
 
-`gofmt` and `golangci-lint`, `go test -race ./...`, coverage thresholds (NFR-10), `govulncheck`, OpenAPI validation, container build. Load tests run on demand, not on every push.
+`make check` runs on the developer machine before every push to `main`. There is no hosted CI.
+
+
+`gofmt` and `golangci-lint`, `go test -race ./...`, coverage thresholds (NFR-10), `govulncheck`, OpenAPI validation, container build (`make image`). Load tests run on demand, not on every push.

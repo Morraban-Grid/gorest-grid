@@ -29,7 +29,7 @@ A **slot** is a pool of identical units with a fixed capacity (a concert section
 - Per-client limit of units on a slot.
 - API key authentication with `admin` and `client` roles.
 - Health checks, structured logs, Prometheus metrics.
-- Local execution with Docker Compose, CI on GitHub Actions.
+- Local execution and quality checks with Docker Compose and `make check`.
 
 ## Out of scope (v1)
 

@@ -25,7 +25,9 @@ flowchart TD
 
 Dependencies point inward. `domain` imports only the standard library and does no I/O.
 
-## Planned layout
+## Layout
+
+`domain`, `service`, `sweeper`, `test` and `load` are added by later milestones.
 
 ```
 cmd/gorest-grid/          main: serve | migrate

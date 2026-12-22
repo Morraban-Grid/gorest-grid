@@ -10,11 +10,11 @@ Each task includes its tests. Done means: listed cases pass, lint is clean, docs
 
 | Task | Description | Depends on | Test cases |
 |---|---|---|---|
-| [ ] T-01 | Go module, layout, Makefile, linter configuration | T-00 | |
-| [ ] T-02 | Docker Compose with PostgreSQL, Dockerfile, `.env.example` | T-01 | |
-| [ ] T-03 | CI pipeline with quality gates | T-01 | |
-| [ ] T-04 | Configuration, logging, server with graceful shutdown, `/healthz` | T-01 | TC-68 |
-| [ ] T-05 | Migrations, `migrate` command, `/readyz` | T-02, T-04 | TC-66 |
+| [x] T-01 | Go module, layout, Makefile, linter configuration | T-00 | |
+| [x] T-02 | Docker Compose with PostgreSQL, Dockerfile, `.env.example` | T-01 | |
+| [x] T-03 | Local quality gate (`make check`) | T-01 | |
+| [x] T-04 | Configuration, logging, server with graceful shutdown, `/healthz` | T-01 | TC-68 |
+| [x] T-05 | Migrations, `migrate` command, `/readyz` | T-02, T-04 | TC-66 |
 
 ## M2: Slots
 

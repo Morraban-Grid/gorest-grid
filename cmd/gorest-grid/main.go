@@ -1,0 +1,70 @@
+// Command gorest-grid runs the reservation API and its database migrations.
+package main
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"log/slog"
+	"net"
+	"os"
+	"os/signal"
+	"syscall"
+	"time"
+
+	"github.com/Morraban-Grid/gorest-grid/internal/config"
+	"github.com/Morraban-Grid/gorest-grid/internal/httpapi"
+	"github.com/Morraban-Grid/gorest-grid/internal/store/postgres"
+)
+
+// NFR-11: graceful shutdown within 15 s.
+const shutdownGrace = 15 * time.Second
+
+const usage = "usage: gorest-grid serve|migrate"
+
+func main() {
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	err := run(ctx, os.Args[1:], os.Getenv)
+	stop()
+	if err != nil {
+		slog.New(slog.NewJSONHandler(os.Stderr, nil)).Error("exit", "error", err)
+		os.Exit(1)
+	}
+}
+
+func run(ctx context.Context, args []string, getenv func(string) string) error {
+	if len(args) != 1 || (args[0] != "serve" && args[0] != "migrate") {
+		return errors.New(usage)
+	}
+	cfg, err := config.Load(getenv)
+	if err != nil {
+		return fmt.Errorf("configuration: %w", err)
+	}
+	logger := slog.New(slog.NewJSONHandler(os.Stdout, &slog.HandlerOptions{Level: cfg.LogLevel}))
+
+	if args[0] == "migrate" {
+		applied, err := postgres.Migrate(ctx, cfg.DatabaseURL)
+		if err != nil {
+			return err
+		}
+		logger.Info("migrations complete", "applied", applied)
+		return nil
+	}
+
+	store, err := postgres.Open(ctx, cfg.DatabaseURL)
+	if err != nil {
+		return err
+	}
+	defer store.Close()
+
+	listener, err := (&net.ListenConfig{}).Listen(ctx, "tcp", cfg.HTTPAddr)
+	if err != nil {
+		return fmt.Errorf("listen: %w", err)
+	}
+	logger.Info("listening", "address", listener.Addr().String())
+	if err := httpapi.Serve(ctx, listener, httpapi.NewRouter(logger, store), shutdownGrace); err != nil {
+		return err
+	}
+	logger.Info("stopped")
+	return nil
+}

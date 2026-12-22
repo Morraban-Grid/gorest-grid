@@ -1,0 +1,47 @@
+# Local development only. Ports are bound to the loopback interface.
+name: gorest-grid
+
+x-app: &app
+  build: .
+  image: gorest-grid:dev
+  environment:
+    GOREST_DATABASE_URL: postgres://gorest:${GOREST_DB_PASSWORD:-gorest-dev}@db:5432/gorest?sslmode=disable
+    GOREST_LOG_LEVEL: ${GOREST_LOG_LEVEL:-info}
+
+services:
+  db:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_USER: gorest
+      POSTGRES_PASSWORD: ${GOREST_DB_PASSWORD:-gorest-dev}
+      POSTGRES_DB: gorest
+    ports:
+      - "127.0.0.1:${GOREST_DB_PORT:-5432}:5432"
+    volumes:
+      - db-data:/var/lib/postgresql
+    healthcheck:
+      # -h forces TCP, so the temporary server used during initialization does not count.
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "gorest", "-d", "gorest"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  migrate:
+    <<: *app
+    command: ["migrate"]
+    depends_on:
+      db:
+        condition: service_healthy
+
+  api:
+    <<: *app
+    command: ["serve"]
+    ports:
+      - "127.0.0.1:${GOREST_PORT:-8080}:8080"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    stop_grace_period: 20s
+
+volumes:
+  db-data:
