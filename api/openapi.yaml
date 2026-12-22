@@ -1,0 +1,261 @@
+openapi: 3.1.0
+info:
+  title: gorest-grid
+  version: 1.0.0
+  description: Reservations with temporary inventory holds.
+servers:
+  - url: http://localhost:8080
+security:
+  - apiKey: []
+paths:
+  /v1/slots:
+    post:
+      summary: Create a slot (admin)
+      operationId: createSlot
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SlotCreate' }
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Slot' }
+        default: { $ref: '#/components/responses/Problem' }
+    get:
+      summary: List slots
+      operationId: listSlots
+      parameters:
+        - { name: status, in: query, schema: { type: string, enum: [open, closed] } }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 20 } }
+        - { name: cursor, in: query, schema: { type: string } }
+      responses:
+        '200':
+          description: A page of slots
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { $ref: '#/components/schemas/Slot' } }
+                  next_cursor: { type: string }
+        default: { $ref: '#/components/responses/Problem' }
+  /v1/slots/{slotId}:
+    parameters:
+      - { $ref: '#/components/parameters/SlotId' }
+    get:
+      summary: Read a slot
+      operationId: getSlot
+      responses:
+        '200':
+          description: The slot
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Slot' }
+        default: { $ref: '#/components/responses/Problem' }
+    patch:
+      summary: Update a slot (admin)
+      operationId: updateSlot
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SlotUpdate' }
+      responses:
+        '200':
+          description: Updated
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Slot' }
+        default: { $ref: '#/components/responses/Problem' }
+  /v1/slots/{slotId}/holds:
+    parameters:
+      - { $ref: '#/components/parameters/SlotId' }
+    post:
+      summary: Hold units (client)
+      operationId: createHold
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema: { type: string, minLength: 8, maxLength: 128 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/HoldCreate' }
+      responses:
+        '201':
+          description: Hold created, or a replay of the original response
+          headers:
+            Idempotent-Replayed:
+              schema: { type: boolean }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Hold' }
+        default: { $ref: '#/components/responses/Problem' }
+  /v1/holds/{holdId}:
+    parameters:
+      - { $ref: '#/components/parameters/HoldId' }
+    get:
+      summary: Read a hold (client)
+      operationId: getHold
+      responses:
+        '200':
+          description: The hold
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Hold' }
+        default: { $ref: '#/components/responses/Problem' }
+    delete:
+      summary: Release a hold (client)
+      operationId: releaseHold
+      responses:
+        '204': { description: Released or already inactive }
+        default: { $ref: '#/components/responses/Problem' }
+  /v1/holds/{holdId}/confirm:
+    parameters:
+      - { $ref: '#/components/parameters/HoldId' }
+    post:
+      summary: Confirm a hold (client)
+      operationId: confirmHold
+      responses:
+        '200':
+          description: The reservation
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Reservation' }
+        default: { $ref: '#/components/responses/Problem' }
+  /v1/reservations/{reservationId}:
+    parameters:
+      - { $ref: '#/components/parameters/ReservationId' }
+    get:
+      summary: Read a reservation (client)
+      operationId: getReservation
+      responses:
+        '200':
+          description: The reservation
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Reservation' }
+        default: { $ref: '#/components/responses/Problem' }
+    delete:
+      summary: Cancel a reservation (client)
+      operationId: cancelReservation
+      responses:
+        '204': { description: Cancelled or already cancelled }
+        default: { $ref: '#/components/responses/Problem' }
+  /healthz:
+    get:
+      summary: Liveness
+      operationId: healthz
+      security: []
+      responses:
+        '200': { description: Process is up }
+  /readyz:
+    get:
+      summary: Readiness
+      operationId: readyz
+      security: []
+      responses:
+        '200': { description: Ready }
+        '503': { description: Database unavailable or schema outdated }
+  /metrics:
+    get:
+      summary: Prometheus metrics
+      operationId: metrics
+      security: []
+      responses:
+        '200':
+          description: Metrics
+          content:
+            text/plain:
+              schema: { type: string }
+components:
+  securitySchemes:
+    apiKey:
+      type: http
+      scheme: bearer
+  parameters:
+    SlotId: { name: slotId, in: path, required: true, schema: { type: string, format: uuid } }
+    HoldId: { name: holdId, in: path, required: true, schema: { type: string, format: uuid } }
+    ReservationId: { name: reservationId, in: path, required: true, schema: { type: string, format: uuid } }
+  responses:
+    Problem:
+      description: Error
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+  schemas:
+    SlotCreate:
+      type: object
+      additionalProperties: false
+      required: [name, capacity]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 200 }
+        capacity: { type: integer, minimum: 1, maximum: 1000000 }
+        max_per_client: { type: integer, minimum: 1, maximum: 1000000, default: 10 }
+        starts_at: { type: string, format: date-time }
+    SlotUpdate:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        name: { type: string, minLength: 1, maxLength: 200 }
+        capacity: { type: integer, minimum: 1, maximum: 1000000 }
+        status: { type: string, enum: [open, closed] }
+    Slot:
+      type: object
+      required: [id, name, capacity, held, confirmed, available, max_per_client, status, created_at]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        capacity: { type: integer }
+        held: { type: integer }
+        confirmed: { type: integer }
+        available: { type: integer }
+        max_per_client: { type: integer }
+        status: { type: string, enum: [open, closed] }
+        starts_at: { type: string, format: date-time }
+        created_at: { type: string, format: date-time }
+    HoldCreate:
+      type: object
+      additionalProperties: false
+      required: [quantity]
+      properties:
+        quantity: { type: integer, minimum: 1 }
+        ttl_seconds: { type: integer, minimum: 30, maximum: 900, default: 300 }
+    Hold:
+      type: object
+      required: [id, slot_id, quantity, status, expires_at, created_at]
+      properties:
+        id: { type: string, format: uuid }
+        slot_id: { type: string, format: uuid }
+        quantity: { type: integer }
+        status: { type: string, enum: [active, confirmed, released, expired] }
+        expires_at: { type: string, format: date-time }
+        created_at: { type: string, format: date-time }
+    Reservation:
+      type: object
+      required: [id, hold_id, slot_id, quantity, status, created_at]
+      properties:
+        id: { type: string, format: uuid }
+        hold_id: { type: string, format: uuid }
+        slot_id: { type: string, format: uuid }
+        quantity: { type: integer }
+        status: { type: string, enum: [confirmed, cancelled] }
+        created_at: { type: string, format: date-time }
+        cancelled_at: { type: string, format: date-time }
+    Problem:
+      type: object
+      required: [type, title, status, code]
+      properties:
+        type: { type: string }
+        title: { type: string }
+        status: { type: integer }
+        code: { type: string }
+        detail: { type: string }
+        request_id: { type: string }
