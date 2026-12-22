@@ -28,14 +28,14 @@ Each task includes its tests. Done means: listed cases pass, lint is clean, docs
 
 | Task | Description | Depends on | Test cases |
 |---|---|---|---|
-| [ ] T-09 | Domain rules and state machines | T-01 | TC-11, 15 |
-| [ ] T-10 | Locking transaction template and create hold | T-08, T-09 | TC-10, 12, 14, 16-19, 65 |
-| [ ] T-11 | Idempotency | T-10 | TC-20-24 |
-| [ ] T-12 | Read, confirm, release | T-10 | TC-30-37, 40 |
-| [ ] T-13 | Reservations: read, cancel | T-12 | TC-13, 38, 39, 42, 62 |
-| [ ] T-14 | Slot update | T-12 | TC-04, 05, 06 |
-| [ ] T-15 | Sweeper and key cleanup | T-11, T-12 | TC-25, 41 |
-| [ ] T-16 | Concurrency suite | T-11, T-13, T-15 | TC-50-57 |
+| [x] T-09 | Domain rules and state machines | T-01 | TC-11, 15 |
+| [x] T-10 | Locking transaction template and create hold | T-08, T-09 | TC-10, 12, 14, 16-19, 65 |
+| [x] T-11 | Idempotency | T-10 | TC-20-24 |
+| [x] T-12 | Read, confirm, release | T-10 | TC-30-37, 40 |
+| [x] T-13 | Reservations: read, cancel | T-12 | TC-13, 38, 39, 42, 62 |
+| [x] T-14 | Slot update | T-12 | TC-04, 05, 06 |
+| [x] T-15 | Sweeper and key cleanup | T-11, T-12 | TC-25, 41 |
+| [x] T-16 | Concurrency suite | T-11, T-13, T-15 | TC-50-57 |
 
 ## M4: Hardening and release
 

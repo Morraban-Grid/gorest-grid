@@ -4,11 +4,21 @@ package domain
 // Code identifies a business error. The values are part of the API contract.
 type Code string
 
-// Error codes used so far.
+// Error codes.
 const (
 	CodeInvalidRequest Code = "invalid_request"
 	CodeNotFound       Code = "not_found"
 	CodeUnavailable    Code = "unavailable"
+
+	CodeInsufficientCapacity Code = "insufficient_capacity"
+	CodeClientLimitExceeded  Code = "client_limit_exceeded"
+	CodeSlotClosed           Code = "slot_closed"
+	CodeSlotStarted          Code = "slot_started"
+	CodeHoldReleased         Code = "hold_released"
+	CodeHoldConfirmed        Code = "hold_confirmed"
+	CodeHoldExpired          Code = "hold_expired"
+	CodeCapacityConflict     Code = "capacity_conflict"
+	CodeKeyReused            Code = "idempotency_key_reused"
 )
 
 // Error is a failure the caller can act on.

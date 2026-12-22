@@ -10,6 +10,8 @@ import (
 )
 
 type fakeStore struct {
+	fakeTx  *fakeTx
+	claims  []Claim
 	items   []domain.Slot
 	err     error
 	created int

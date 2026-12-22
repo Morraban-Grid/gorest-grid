@@ -19,6 +19,13 @@ type SlotService interface {
 	Create(ctx context.Context, input domain.NewSlot) (domain.Slot, error)
 	Get(ctx context.Context, id uuid.UUID) (domain.Slot, error)
 	List(ctx context.Context, query service.SlotQuery) (service.SlotPage, error)
+	Update(ctx context.Context, id uuid.UUID, update domain.SlotUpdate) (domain.Slot, error)
+}
+
+type slotUpdate struct {
+	Name     *string            `json:"name"`
+	Capacity *int               `json:"capacity"`
+	Status   *domain.SlotStatus `json:"status"`
 }
 
 type slotCreate struct {
@@ -63,6 +70,25 @@ func (h slotHandlers) register(mux *http.ServeMux) {
 	mux.HandleFunc("POST /v1/slots", requireRole(h.create, auth.Admin))
 	mux.HandleFunc("GET /v1/slots", requireRole(h.list, auth.Admin, auth.Client))
 	mux.HandleFunc("GET /v1/slots/{slotId}", requireRole(h.get, auth.Admin, auth.Client))
+	mux.HandleFunc("PATCH /v1/slots/{slotId}", requireRole(h.update, auth.Admin))
+}
+
+func (h slotHandlers) update(w http.ResponseWriter, r *http.Request) {
+	id, err := uuid.Parse(r.PathValue("slotId"))
+	if err != nil {
+		writeProblem(w, r, domain.CodeInvalidRequest, "slotId must be a UUID")
+		return
+	}
+	var input slotUpdate
+	if !decodeJSON(w, r, &input) {
+		return
+	}
+	slot, err := h.slots.Update(r.Context(), id, domain.SlotUpdate(input))
+	if err != nil {
+		writeError(h.logger, w, r, err)
+		return
+	}
+	writeBody(w, http.StatusOK, "application/json", toSlotBody(slot))
 }
 
 func (h slotHandlers) create(w http.ResponseWriter, r *http.Request) {

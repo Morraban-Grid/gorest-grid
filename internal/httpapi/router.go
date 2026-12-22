@@ -24,6 +24,7 @@ type Dependencies struct {
 	Readiness ReadinessChecker
 	Keys      Authenticator
 	Slots     SlotService
+	Holds     HoldService
 }
 
 // NewRouter builds the HTTP handler of the service.
@@ -31,6 +32,7 @@ func NewRouter(deps Dependencies) http.Handler {
 	logger := deps.Logger
 	api := http.NewServeMux()
 	slotHandlers{logger: logger, slots: deps.Slots}.register(api)
+	holdHandlers{logger: logger, holds: deps.Holds}.register(api)
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) {

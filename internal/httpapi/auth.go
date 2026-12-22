@@ -33,11 +33,16 @@ func authenticate(keys Authenticator, next http.Handler) http.Handler {
 	})
 }
 
+// principal returns the authenticated caller.
+func principal(ctx context.Context) auth.Principal {
+	p, _ := ctx.Value(principalKey{}).(auth.Principal)
+	return p
+}
+
 // requireRole allows only the listed roles. It runs after authenticate.
 func requireRole(next http.HandlerFunc, roles ...auth.Role) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		principal, ok := r.Context().Value(principalKey{}).(auth.Principal)
-		if !ok || !slices.Contains(roles, principal.Role) {
+		if !slices.Contains(roles, principal(r.Context()).Role) {
 			writeProblem(w, r, codeForbidden, "your role cannot use this operation")
 			return
 		}

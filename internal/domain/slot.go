@@ -60,17 +60,106 @@ type NewSlot struct {
 
 // Validate checks FR-01.
 func (n NewSlot) Validate() error {
-	length := utf8.RuneCountInString(n.Name)
-	if length < 1 || length > MaxNameLength || !utf8.ValidString(n.Name) || strings.ContainsRune(n.Name, 0) {
-		return Invalid(fmt.Sprintf("name must have 1 to %d characters", MaxNameLength))
+	if err := validateName(n.Name); err != nil {
+		return err
 	}
-	if n.Capacity < 1 || n.Capacity > MaxUnits {
-		return Invalid(fmt.Sprintf("capacity must be between 1 and %d", MaxUnits))
+	if err := validateUnits("capacity", n.Capacity); err != nil {
+		return err
 	}
-	if n.MaxPerClient != nil && (*n.MaxPerClient < 1 || *n.MaxPerClient > MaxUnits) {
-		return Invalid(fmt.Sprintf("max_per_client must be between 1 and %d", MaxUnits))
+	if n.MaxPerClient != nil {
+		return validateUnits("max_per_client", *n.MaxPerClient)
 	}
 	return nil
+}
+
+func validateName(name string) error {
+	length := utf8.RuneCountInString(name)
+	if length < 1 || length > MaxNameLength || !utf8.ValidString(name) || strings.ContainsRune(name, 0) {
+		return Invalid(fmt.Sprintf("name must have 1 to %d characters", MaxNameLength))
+	}
+	return nil
+}
+
+func validateUnits(field string, value int) error {
+	if value < 1 || value > MaxUnits {
+		return Invalid(fmt.Sprintf("%s must be between 1 and %d", field, MaxUnits))
+	}
+	return nil
+}
+
+// SlotUpdate changes the fields that are not nil (FR-04).
+type SlotUpdate struct {
+	Name     *string
+	Capacity *int
+	Status   *SlotStatus
+}
+
+// Validate checks the values on their own.
+func (u SlotUpdate) Validate() error {
+	if u == (SlotUpdate{}) {
+		return Invalid("send at least one of name, capacity or status")
+	}
+	if u.Name != nil {
+		if err := validateName(*u.Name); err != nil {
+			return err
+		}
+	}
+	if u.Capacity != nil {
+		if err := validateUnits("capacity", *u.Capacity); err != nil {
+			return err
+		}
+	}
+	if u.Status != nil {
+		if _, err := ParseSlotStatus(string(*u.Status)); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// Apply returns the slot with the update, enforcing BR-08.
+func (s Slot) Apply(u SlotUpdate) (Slot, error) {
+	if u.Name != nil {
+		s.Name = *u.Name
+	}
+	if u.Status != nil {
+		s.Status = *u.Status
+	}
+	if u.Capacity != nil {
+		if *u.Capacity < s.Held+s.Confirmed {
+			return Slot{}, &Error{Code: CodeCapacityConflict, Detail: "capacity is below the units held or confirmed"}
+		}
+		s.Capacity = *u.Capacity
+	}
+	return s, nil
+}
+
+// Started reports whether the slot has begun at now (BR-07).
+func (s Slot) Started(now time.Time) bool { return s.StartsAt != nil && !now.Before(*s.StartsAt) }
+
+// CheckHold decides whether a client that already uses clientUnits of this
+// slot may hold quantity more. The order of the checks is part of the design.
+func (s Slot) CheckHold(quantity, clientUnits int, now time.Time) error {
+	switch {
+	case s.Status == SlotClosed:
+		return &Error{Code: CodeSlotClosed, Detail: "the slot does not accept new holds"}
+	case s.Started(now):
+		return &Error{Code: CodeSlotStarted, Detail: "the slot has already started"}
+	case clientUnits+quantity > s.MaxPerClient:
+		return &Error{Code: CodeClientLimitExceeded, Detail: fmt.Sprintf("a client may use at most %d units of this slot", s.MaxPerClient)}
+	case quantity > s.Available():
+		return &Error{Code: CodeInsufficientCapacity, Detail: "not enough units available"}
+	}
+	return nil
+}
+
+// HoldExpiry is when a hold made at now ends. It never outlives the slot start.
+func (s Slot) HoldExpiry(now time.Time, ttl time.Duration) time.Time {
+	expires := now.Add(ttl)
+	if s.StartsAt != nil && s.StartsAt.Before(expires) {
+		return *s.StartsAt
+	}
+	return expires
 }
 
 // PerClientLimit returns the limit to store.

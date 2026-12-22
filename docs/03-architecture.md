@@ -27,7 +27,7 @@ Dependencies point inward. `domain` imports only the standard library and does n
 
 ## Layout
 
-`sweeper`, `test` and `load` are added by later milestones.
+`test` and `load` are added by later milestones.
 
 ```
 cmd/gorest-grid/          main: serve | migrate

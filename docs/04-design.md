@@ -76,7 +76,7 @@ For confirm, release and cancel, the service first reads the row's `slot_id` (im
 ### Create hold
 
 1. `INSERT INTO idempotency_keys ... ON CONFLICT DO NOTHING`. A concurrent request with the same key blocks here until the first one finishes.
-2. If nothing was inserted: compare `request_hash` (method, path, canonical body). Equal: replay the stored response with header `Idempotent-Replayed: true`. Different: 422 `idempotency_key_reused`.
+2. If nothing was inserted: compare `request_hash` (method, path, body with defaults applied). Equal: replay the stored response with header `Idempotent-Replayed: true`. Different: 422 `idempotency_key_reused`.
 3. Lock the slot, read the time, expire overdue holds.
 4. Reject in this order: slot missing (404), closed (`slot_closed`), started (`slot_started`), client limit (`client_limit_exceeded`), not enough units (`insufficient_capacity`).
 5. Insert the hold with `expires_at = min(now + ttl, starts_at)`, add to `held`, store the response under the key.

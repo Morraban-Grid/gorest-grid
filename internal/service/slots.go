@@ -30,6 +30,7 @@ type SlotPage struct {
 
 // SlotStore is the persistence the slot use cases need.
 type SlotStore interface {
+	SlotLocker
 	CreateSlot(ctx context.Context, slot domain.NewSlot) (domain.Slot, error)
 	GetSlot(ctx context.Context, id uuid.UUID) (domain.Slot, error)
 	ListSlots(ctx context.Context, query SlotQuery) ([]domain.Slot, error)
@@ -54,6 +55,25 @@ func (s *Slots) Create(ctx context.Context, input domain.NewSlot) (domain.Slot, 
 // Get returns one slot.
 func (s *Slots) Get(ctx context.Context, id uuid.UUID) (domain.Slot, error) {
 	return s.store.GetSlot(ctx, id)
+}
+
+// Update changes a slot under its lock, so BR-08 cannot race with new holds.
+func (s *Slots) Update(ctx context.Context, id uuid.UUID, update domain.SlotUpdate) (domain.Slot, error) {
+	if err := update.Validate(); err != nil {
+		return domain.Slot{}, err
+	}
+	var slot domain.Slot
+	err := s.store.LockSlot(ctx, id, func(tx SlotTx) error {
+		var err error
+		if slot, err = tx.Slot().Apply(update); err != nil {
+			return err
+		}
+		return tx.UpdateSlot(ctx, slot)
+	})
+	if err != nil {
+		return domain.Slot{}, err
+	}
+	return slot, nil
 }
 
 // List returns one page of slots.

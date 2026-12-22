@@ -24,12 +24,23 @@ var statusByCode = map[domain.Code]int{
 	domain.CodeInvalidRequest: http.StatusBadRequest,
 	domain.CodeNotFound:       http.StatusNotFound,
 	domain.CodeUnavailable:    http.StatusServiceUnavailable,
-	codeUnauthorized:          http.StatusUnauthorized,
-	codeForbidden:             http.StatusForbidden,
-	codeMethodNotAllowed:      http.StatusMethodNotAllowed,
-	codePayloadTooLarge:       http.StatusRequestEntityTooLarge,
-	codeUnsupportedMediaType:  http.StatusUnsupportedMediaType,
-	codeInternal:              http.StatusInternalServerError,
+
+	domain.CodeInsufficientCapacity: http.StatusConflict,
+	domain.CodeClientLimitExceeded:  http.StatusConflict,
+	domain.CodeSlotClosed:           http.StatusConflict,
+	domain.CodeSlotStarted:          http.StatusConflict,
+	domain.CodeHoldReleased:         http.StatusConflict,
+	domain.CodeHoldConfirmed:        http.StatusConflict,
+	domain.CodeCapacityConflict:     http.StatusConflict,
+	domain.CodeHoldExpired:          http.StatusGone,
+	domain.CodeKeyReused:            http.StatusUnprocessableEntity,
+
+	codeUnauthorized:         http.StatusUnauthorized,
+	codeForbidden:            http.StatusForbidden,
+	codeMethodNotAllowed:     http.StatusMethodNotAllowed,
+	codePayloadTooLarge:      http.StatusRequestEntityTooLarge,
+	codeUnsupportedMediaType: http.StatusUnsupportedMediaType,
+	codeInternal:             http.StatusInternalServerError,
 }
 
 // problem is an RFC 9457 body (FR-16).

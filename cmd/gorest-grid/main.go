@@ -9,6 +9,7 @@ import (
 	"net"
 	"os"
 	"os/signal"
+	"sync"
 	"syscall"
 	"time"
 
@@ -17,6 +18,7 @@ import (
 	"github.com/Morraban-Grid/gorest-grid/internal/httpapi"
 	"github.com/Morraban-Grid/gorest-grid/internal/service"
 	"github.com/Morraban-Grid/gorest-grid/internal/store/postgres"
+	"github.com/Morraban-Grid/gorest-grid/internal/sweeper"
 )
 
 // NFR-11: graceful shutdown within 15 s.
@@ -69,12 +71,24 @@ func run(ctx context.Context, args []string, getenv func(string) string) error {
 		return fmt.Errorf("listen: %w", err)
 	}
 	logger.Info("listening", "address", listener.Addr().String())
+	holds := service.NewHolds(store)
 	router := httpapi.NewRouter(httpapi.Dependencies{
 		Logger:    logger,
 		Readiness: store,
 		Keys:      keys,
 		Slots:     service.NewSlots(store),
+		Holds:     holds,
 	})
+
+	sweepCtx, stopSweeping := context.WithCancel(ctx)
+	var sweeping sync.WaitGroup
+	sweeping.Go(func() { sweeper.Run(sweepCtx, logger, cfg.SweepInterval, holds) })
+	// Runs before store.Close, so no sweep uses a closed pool.
+	defer func() {
+		stopSweeping()
+		sweeping.Wait()
+	}()
+
 	if err := httpapi.Serve(ctx, listener, router, shutdownGrace); err != nil {
 		return err
 	}

@@ -19,9 +19,9 @@ SQL locking behavior is never tested against a mock or SQLite.
 
 - **Time:** tests inject a controllable clock; no `sleep` to wait for expiry.
 - **Invariant check:** after every integration, concurrency and end-to-end test, a shared helper asserts that `held` and `confirmed` match the sums of the underlying rows and do not exceed `capacity`.
-- **Concurrency:** repeated with `-count=20` and run with `-race`. Passing once proves little.
+- **Concurrency:** repeated with `-count=20` (`make concurrency`) and run with `-race`. Passing once proves little.
 - **Two instances:** concurrency tests use two server instances with separate connection pools.
-- **Proof the tests can fail:** during development, remove the `FOR UPDATE` clause once and confirm the oversell test fails.
+- **Proof the tests can fail:** during development, remove the `FOR UPDATE` clause once and confirm the oversell test fails. Done for M3: without it, the per-client limit was exceeded and the table constraint turned oversells into 500 errors.
 
 ## Quality gates
 

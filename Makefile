@@ -3,7 +3,7 @@ GOVULNCHECK_VERSION := v1.11.0
 KIN_OPENAPI_VERSION := v0.154.0
 BIN := $(CURDIR)/bin
 
-.PHONY: build test test-unit cover lint vuln openapi image check up down
+.PHONY: build test test-unit cover lint vuln openapi image concurrency check up down
 
 build:
 	CGO_ENABLED=0 go build -trimpath -o $(BIN)/gorest-grid ./cmd/gorest-grid
@@ -33,7 +33,10 @@ openapi:
 image: ## build for every supported platform (NFR-12)
 	docker buildx build --platform linux/amd64,linux/arm64 --output type=cacheonly .
 
-check: lint test cover vuln openapi image
+concurrency: ## race tests repeated, because passing once proves little
+	go test -race -count=20 -run '^TestConcurrency' ./internal/httpapi
+
+check: lint test concurrency cover vuln openapi image
 
 up:
 	docker compose up --build -d --wait

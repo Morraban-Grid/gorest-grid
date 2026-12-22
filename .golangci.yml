@@ -10,6 +10,12 @@ linters:
     - revive
     - unconvert
     - unparam
+  exclusions:
+    rules:
+      # Tests pick random operations; nothing there is a secret.
+      - path: _test\.go
+        linters: [gosec]
+        text: G404
 formatters:
   enable:
     - gofmt

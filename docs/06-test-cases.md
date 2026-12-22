@@ -61,7 +61,7 @@ Unless stated otherwise, the slot is open, has capacity 10 and `max_per_client` 
 
 ## Concurrency (two instances)
 
-Slots in this section, and in the load tests, set `max_per_client` equal to `capacity` so the per-client limit does not interfere, except in TC-53.
+Slots in this section, and in the load tests, set `max_per_client` equal to `capacity` so the per-client limit does not interfere, except in TC-53 and TC-57.
 
 | ID | Level | Scenario | Expected |
 |---|---|---|---|

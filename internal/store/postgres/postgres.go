@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strconv"
 	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -15,7 +16,16 @@ type Store struct {
 	pool          *pgxpool.Pool
 	schemaVersion int64
 	now           func() time.Time // nil means the database clock
+
+	lockTimeout      time.Duration
+	statementTimeout time.Duration
 }
+
+// NFR-07: default bounds of database waits.
+const (
+	defaultLockTimeout      = 2 * time.Second
+	defaultStatementTimeout = 5 * time.Second
+)
 
 // Option configures a Store.
 type Option func(*Store)
@@ -23,6 +33,11 @@ type Option func(*Store)
 // WithClock replaces the database clock. Only tests use it (ADR-004).
 func WithClock(now func() time.Time) Option {
 	return func(s *Store) { s.now = now }
+}
+
+// WithTimeouts changes how long to wait for a lock and for an operation.
+func WithTimeouts(lock, statement time.Duration) Option {
+	return func(s *Store) { s.lockTimeout, s.statementTimeout = lock, statement }
 }
 
 // Open creates a connection pool. It does not require the database to be
@@ -37,13 +52,15 @@ func Open(ctx context.Context, url string, options ...Option) (*Store, error) {
 		// The parser error can quote the URL, which may contain a password.
 		return nil, errors.New("invalid database URL")
 	}
-	pool, err := pgxpool.NewWithConfig(ctx, config)
-	if err != nil {
-		return nil, fmt.Errorf("create pool: %w", err)
-	}
-	store := &Store{pool: pool, schemaVersion: version}
+	store := &Store{schemaVersion: version,
+		lockTimeout: defaultLockTimeout, statementTimeout: defaultStatementTimeout}
 	for _, option := range options {
 		option(store)
+	}
+	config.ConnConfig.RuntimeParams["lock_timeout"] = strconv.FormatInt(store.lockTimeout.Milliseconds(), 10)
+	config.ConnConfig.RuntimeParams["statement_timeout"] = strconv.FormatInt(store.statementTimeout.Milliseconds(), 10)
+	if store.pool, err = pgxpool.NewWithConfig(ctx, config); err != nil {
+		return nil, fmt.Errorf("create pool: %w", err)
 	}
 	return store, nil
 }

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"time"
 	"uuid"
 
@@ -29,6 +30,8 @@ FROM slots s`
 
 // CreateSlot inserts an open, empty slot.
 func (s *Store) CreateSlot(ctx context.Context, n domain.NewSlot) (domain.Slot, error) {
+	ctx, cancel := s.bounded(ctx)
+	defer cancel()
 	row := s.pool.QueryRow(ctx, `
 		WITH clock AS MATERIALIZED (SELECT coalesce($5::timestamptz, clock_timestamp()) AS now)
 		INSERT INTO slots (name, capacity, max_per_client, starts_at, created_at, updated_at)
@@ -44,6 +47,8 @@ func (s *Store) CreateSlot(ctx context.Context, n domain.NewSlot) (domain.Slot, 
 
 // GetSlot returns one slot.
 func (s *Store) GetSlot(ctx context.Context, id uuid.UUID) (domain.Slot, error) {
+	ctx, cancel := s.bounded(ctx)
+	defer cancel()
 	slot, err := scanSlot(s.pool.QueryRow(ctx, selectSlots+` WHERE s.id = $2`, s.fixedTime(), id.String()))
 	if errors.Is(err, pgx.ErrNoRows) {
 		return domain.Slot{}, domain.NotFound("slot not found")
@@ -56,6 +61,8 @@ func (s *Store) GetSlot(ctx context.Context, id uuid.UUID) (domain.Slot, error) 
 
 // ListSlots returns up to query.Limit slots after the cursor, oldest first.
 func (s *Store) ListSlots(ctx context.Context, query service.SlotQuery) ([]domain.Slot, error) {
+	ctx, cancel := s.bounded(ctx)
+	defer cancel()
 	var after, status *string
 	if query.After != nil {
 		value := query.After.String()
@@ -105,11 +112,24 @@ func scanSlot(row pgx.Row) (domain.Slot, error) {
 	return slot, nil
 }
 
-// translate turns an unreachable database into domain.CodeUnavailable.
+// translate turns an unreachable or overloaded database into
+// domain.CodeUnavailable. Business errors pass through.
 func translate(err error) error {
-	var connect *pgconn.ConnectError
-	if errors.As(err, &connect) || pgconn.Timeout(err) {
-		return errors.Join(&domain.Error{Code: domain.CodeUnavailable, Detail: "database unavailable"}, err)
+	var (
+		known   *domain.Error
+		connect *pgconn.ConnectError
+		server  *pgconn.PgError
+	)
+	if errors.As(err, &known) {
+		return err
+	}
+	busy := errors.As(err, &connect) || pgconn.Timeout(err) || errors.Is(err, context.DeadlineExceeded)
+	if errors.As(err, &server) {
+		// lock_not_available, query_canceled, admin_shutdown, too_many_connections
+		busy = busy || slices.Contains([]string{"55P03", "57014", "57P01", "53300"}, server.Code)
+	}
+	if busy {
+		return errors.Join(&domain.Error{Code: domain.CodeUnavailable, Detail: "database busy or unavailable"}, err)
 	}
 	return err
 }

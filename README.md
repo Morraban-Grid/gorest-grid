@@ -4,7 +4,7 @@ A REST API, written in Go, for reservations with **temporary inventory holds**.
 
 A client places a hold on limited inventory (seats, appointment times, rental units), has a short window to confirm it, and loses it automatically if it does not. The service guarantees that inventory is never oversold, however many requests compete for it.
 
-> **Status: slots (milestone M2).** Slots can be created, read and listed with API key authentication. Holds and reservations are not implemented yet. See the [task plan](docs/07-tasks.md).
+> **Status: core complete (milestone M3).** Slots, holds, reservations, idempotency and expiry work and are covered by concurrency tests. Metrics, end-to-end and load tests are still pending. See the [task plan](docs/07-tasks.md).
 
 ## Core flow
 
@@ -32,6 +32,12 @@ curl -X POST localhost:8080/v1/slots \
   -H 'Authorization: Bearer dev-admin-key' -H 'Content-Type: application/json' \
   -d '{"name":"Section A","capacity":100}'
 curl localhost:8080/v1/slots -H 'Authorization: Bearer dev-client-key'
+
+# Hold two units of a slot, then confirm the hold.
+curl -X POST localhost:8080/v1/slots/$SLOT_ID/holds \
+  -H 'Authorization: Bearer dev-client-key' -H 'Idempotency-Key: order-0001' \
+  -H 'Content-Type: application/json' -d '{"quantity":2}'
+curl -X POST localhost:8080/v1/holds/$HOLD_ID/confirm -H 'Authorization: Bearer dev-client-key'
 ```
 
 Set `GOREST_PORT` or `GOREST_DB_PORT` (see [.env.example](.env.example)) if the default ports are taken.
@@ -44,7 +50,8 @@ Requires Go and Docker.
 |---|---|
 | `make test` | All tests with the race detector |
 | `make test-unit` | Tests that need no Docker |
-| `make check` | Lint, tests, coverage, vulnerability scan, contract validation, image build |
+| `make concurrency` | Race tests, 20 times each |
+| `make check` | Lint, tests, concurrency, coverage, vulnerability scan, contract validation, image build |
 
 ## Documentation
 
