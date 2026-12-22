@@ -37,6 +37,7 @@ type storedHold struct {
 // with the same key waits on the insert until the first one finishes.
 func (s *Store) CreateHoldOnce(ctx context.Context, slotID uuid.UUID, claim service.Claim,
 	fn func(service.SlotTx) (domain.Hold, error)) (hold domain.Hold, replayed bool, err error) {
+	var expired int
 	err = s.inTx(ctx, func(ctx context.Context, tx pgx.Tx) error {
 		tag, err := tx.Exec(ctx, `
 			INSERT INTO idempotency_keys (client_id, key, request_hash, created_at)
@@ -55,6 +56,7 @@ func (s *Store) CreateHoldOnce(ctx context.Context, slotID uuid.UUID, claim serv
 		if err != nil {
 			return err
 		}
+		expired = locked.expired
 		if hold, err = fn(locked); err != nil {
 			return err // the rollback also frees the key
 		}
@@ -77,6 +79,7 @@ func (s *Store) CreateHoldOnce(ctx context.Context, slotID uuid.UUID, claim serv
 	if err != nil {
 		return domain.Hold{}, false, err
 	}
+	s.expiryObserver(expired)
 	return hold, replayed, nil
 }
 
@@ -174,6 +177,7 @@ func (s *Store) ExpireOverdue(ctx context.Context, maxSlots int) (int, error) {
 		if err != nil {
 			return total, err
 		}
+		s.expiryObserver(count)
 		total += count
 	}
 	return total, nil

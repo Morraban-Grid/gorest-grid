@@ -1,0 +1,12 @@
+# Adds a second API instance for the end-to-end tests.
+services:
+  api2:
+    extends:
+      # Relative to the project directory, which is that of the first -f file.
+      file: compose.yaml
+      service: api
+    ports: !override
+      - "127.0.0.1:${GOREST_PORT_2}:8080"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully

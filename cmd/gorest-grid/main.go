@@ -16,6 +16,7 @@ import (
 	"github.com/Morraban-Grid/gorest-grid/internal/auth"
 	"github.com/Morraban-Grid/gorest-grid/internal/config"
 	"github.com/Morraban-Grid/gorest-grid/internal/httpapi"
+	"github.com/Morraban-Grid/gorest-grid/internal/metrics"
 	"github.com/Morraban-Grid/gorest-grid/internal/service"
 	"github.com/Morraban-Grid/gorest-grid/internal/store/postgres"
 	"github.com/Morraban-Grid/gorest-grid/internal/sweeper"
@@ -60,11 +61,13 @@ func run(ctx context.Context, args []string, getenv func(string) string) error {
 		return fmt.Errorf("configuration: GOREST_API_KEYS: %w", err)
 	}
 
-	store, err := postgres.Open(ctx, cfg.DatabaseURL)
+	recorder := metrics.New()
+	store, err := postgres.Open(ctx, cfg.DatabaseURL, postgres.WithExpiryObserver(recorder.HoldsExpired))
 	if err != nil {
 		return err
 	}
 	defer store.Close()
+	recorder.WatchPool(store.PoolStats)
 
 	listener, err := (&net.ListenConfig{}).Listen(ctx, "tcp", cfg.HTTPAddr)
 	if err != nil {
@@ -78,6 +81,7 @@ func run(ctx context.Context, args []string, getenv func(string) string) error {
 		Keys:      keys,
 		Slots:     service.NewSlots(store),
 		Holds:     holds,
+		Metrics:   recorder,
 	})
 
 	sweepCtx, stopSweeping := context.WithCancel(ctx)

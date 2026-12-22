@@ -89,6 +89,10 @@ A replay returns the response as it was first sent, even if the hold has changed
 
 Every `GOREST_SWEEP_INTERVAL` (default 1 s) it picks up to 100 slots with overdue holds. For each, in its own transaction, it locks the slot with `FOR UPDATE SKIP LOCKED` and applies step 4. Several instances can run it safely. It also deletes idempotency keys older than 24 hours.
 
+### Database limits
+
+`lock_timeout` is 2 s and `statement_timeout` 5 s; hitting either returns 503. `idle_in_transaction_session_timeout` is also 5 s, so that an instance that disappears cannot keep a slot locked.
+
 ## Authentication
 
 `Authorization: Bearer <key>`. Keys are configured as `GOREST_API_KEYS=<client_id>:<role>:<sha256 hex>,...`. Keys must be randomly generated (at least 32 bytes), which is why an unsalted fast hash is acceptable.
@@ -126,4 +130,13 @@ Another client's hold or reservation returns 404, not 403, so IDs cannot be prob
 
 ## Observability
 
-Metrics: `http_requests_total`, `http_request_duration_seconds`, `holds_total{outcome}`, `holds_expired_total`, `db_pool_connections`. `/healthz` reports the process is up; `/readyz` also checks the database and schema version.
+| Metric | Labels | Meaning |
+|---|---|---|
+| `http_requests_total` | `method`, `route`, `status` | Requests served |
+| `http_request_duration_seconds` | `method`, `route` | Latency histogram |
+| `holds_total` | `outcome` | Hold creation attempts that reached the use case: `created`, `replayed` or the error code |
+| `holds_expired_total` | | Holds this instance marked expired |
+| `db_pool_connections` | `state` | Connection pool |
+
+`route` is the route pattern, or `unmatched`, so callers cannot create new series. `/metrics` has no authentication and is meant for an internal network.
+ `/healthz` reports the process is up; `/readyz` also checks the database and schema version.

@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"regexp"
 	"runtime/debug"
+	"strings"
 	"time"
 )
 
@@ -28,7 +29,20 @@ func (r *statusRecorder) WriteHeader(code int) {
 // Unwrap lets http.ResponseController reach the underlying writer.
 func (r *statusRecorder) Unwrap() http.ResponseWriter { return r.ResponseWriter }
 
-func withRequestLog(logger *slog.Logger, next http.Handler) http.Handler {
+type routeKey struct{}
+
+// recordRoute remembers the matched route pattern. The innermost mux wins. The
+// "/v1/" prefix alone is not a route.
+func recordRoute(ctx context.Context, pattern string) {
+	if route, ok := ctx.Value(routeKey{}).(*string); ok {
+		if pattern == "/v1/" {
+			pattern = ""
+		}
+		*route = pattern
+	}
+}
+
+func withRequestLog(logger *slog.Logger, metrics Metrics, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		start := time.Now()
 		id := r.Header.Get(requestIDHeader)
@@ -38,10 +52,18 @@ func withRequestLog(logger *slog.Logger, next http.Handler) http.Handler {
 		w.Header().Set(requestIDHeader, id)
 
 		rec := &statusRecorder{ResponseWriter: w, status: http.StatusOK}
-		next.ServeHTTP(rec, r.WithContext(context.WithValue(r.Context(), requestIDKey{}, id)))
+		var route string
+		ctx := context.WithValue(r.Context(), requestIDKey{}, id)
+		next.ServeHTTP(rec, r.WithContext(context.WithValue(ctx, routeKey{}, &route)))
+		took := time.Since(start)
+		// Patterns look like "GET /path"; the method is a label of its own.
+		if _, path, found := strings.Cut(route, " "); found {
+			route = path
+		}
+		metrics.ObserveRequest(r.Method, route, rec.status, took)
 
 		level := slog.LevelInfo
-		if r.URL.Path == "/healthz" || r.URL.Path == "/readyz" {
+		if r.URL.Path == "/healthz" || r.URL.Path == "/readyz" || r.URL.Path == "/metrics" {
 			level = slog.LevelDebug
 		}
 		// Headers are never logged: they carry API keys.
@@ -50,7 +72,8 @@ func withRequestLog(logger *slog.Logger, next http.Handler) http.Handler {
 			"method", r.Method,
 			"path", r.URL.Path,
 			"status", rec.status,
-			"duration_ms", time.Since(start).Milliseconds(),
+			"route", route,
+			"duration_ms", took.Milliseconds(),
 		)
 	})
 }

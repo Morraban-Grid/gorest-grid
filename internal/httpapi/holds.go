@@ -61,8 +61,9 @@ func toReservationBody(r domain.Reservation) reservationBody {
 }
 
 type holdHandlers struct {
-	logger *slog.Logger
-	holds  HoldService
+	logger  *slog.Logger
+	holds   HoldService
+	metrics Metrics
 }
 
 func (h holdHandlers) register(mux *http.ServeMux) {
@@ -99,6 +100,7 @@ func (h holdHandlers) create(w http.ResponseWriter, r *http.Request, clientID st
 	}
 	hold, replayed, err := h.holds.Create(r.Context(), clientID, slotID,
 		r.Header.Get(idempotencyHeader), domain.NewHold(input))
+	h.metrics.CountCreation(replayed, err)
 	if err != nil {
 		return err
 	}

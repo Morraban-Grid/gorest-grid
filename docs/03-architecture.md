@@ -27,8 +27,6 @@ Dependencies point inward. `domain` imports only the standard library and does n
 
 ## Layout
 
-`test` and `load` are added by later milestones.
-
 ```
 cmd/gorest-grid/          main: serve | migrate
 internal/config/
@@ -39,9 +37,11 @@ internal/service/
 internal/store/postgres/  includes migrations/
 internal/httpapi/
 internal/sweeper/
+internal/metrics/          Prometheus collectors
 api/openapi.yaml
 test/                     end-to-end tests
 load/                     k6 scripts
+scripts/                  coverage gate, load runner
 ```
 
 ## Decision records

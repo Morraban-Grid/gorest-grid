@@ -9,6 +9,8 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/Morraban-Grid/gorest-grid/internal/metrics"
 )
 
 // Store gives access to the database.
@@ -19,6 +21,7 @@ type Store struct {
 
 	lockTimeout      time.Duration
 	statementTimeout time.Duration
+	expiryObserver   func(int)
 }
 
 // NFR-07: default bounds of database waits.
@@ -40,6 +43,19 @@ func WithTimeouts(lock, statement time.Duration) Option {
 	return func(s *Store) { s.lockTimeout, s.statementTimeout = lock, statement }
 }
 
+// WithExpiryObserver is called with the number of holds each committed
+// transaction marked expired.
+func WithExpiryObserver(observe func(int)) Option {
+	return func(s *Store) { s.expiryObserver = observe }
+}
+
+// PoolStats reports the connection pool.
+func (s *Store) PoolStats() metrics.PoolStats {
+	stat := s.pool.Stat()
+	return metrics.PoolStats{Idle: int(stat.IdleConns()), Acquired: int(stat.AcquiredConns()),
+		Constructing: int(stat.ConstructingConns()), Max: int(stat.MaxConns())}
+}
+
 // Open creates a connection pool. It does not require the database to be
 // reachable yet; use Ready to check that.
 func Open(ctx context.Context, url string, options ...Option) (*Store, error) {
@@ -53,12 +69,16 @@ func Open(ctx context.Context, url string, options ...Option) (*Store, error) {
 		return nil, errors.New("invalid database URL")
 	}
 	store := &Store{schemaVersion: version,
-		lockTimeout: defaultLockTimeout, statementTimeout: defaultStatementTimeout}
+		lockTimeout: defaultLockTimeout, statementTimeout: defaultStatementTimeout,
+		expiryObserver: func(int) {}}
 	for _, option := range options {
 		option(store)
 	}
 	config.ConnConfig.RuntimeParams["lock_timeout"] = strconv.FormatInt(store.lockTimeout.Milliseconds(), 10)
 	config.ConnConfig.RuntimeParams["statement_timeout"] = strconv.FormatInt(store.statementTimeout.Milliseconds(), 10)
+	// Frees the slot lock if an instance disappears in the middle of a transaction.
+	config.ConnConfig.RuntimeParams["idle_in_transaction_session_timeout"] =
+		strconv.FormatInt(store.statementTimeout.Milliseconds(), 10)
 	if store.pool, err = pgxpool.NewWithConfig(ctx, config); err != nil {
 		return nil, fmt.Errorf("create pool: %w", err)
 	}

@@ -87,7 +87,7 @@ Slots in this section, and in the load tests, set `max_per_client` equal to `cap
 | TC-65 | I | Slot lock held longer than the lock timeout | 503 with `Retry-After` |
 | TC-66 | E | Database down | `/healthz` 200, `/readyz` 503 |
 | TC-67 | E | Metrics and logs after traffic | Required series present; no API key in logs |
-| TC-68 | E | SIGTERM with requests in flight | They complete; exit within 15 s |
+| TC-68 | E | SIGTERM with requests in flight | They complete (server unit test); the container exits 0 within 15 s (end to end) |
 
 ## Load and delivery
 

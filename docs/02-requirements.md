@@ -40,7 +40,7 @@ Priority: **M** must, **S** should.
 
 ## Non-functional requirements
 
-Performance figures are targets to verify with load tests, on a developer machine with API and database in Docker. Nothing has been measured yet.
+Performance figures are targets to verify with load tests, on a developer machine with API and database in Docker. Measured values are in [08-load-results.md](08-load-results.md).
 
 | ID | Category | Requirement |
 |---|---|---|

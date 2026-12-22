@@ -28,4 +28,4 @@ SQL locking behavior is never tested against a mock or SQLite.
 `make check` runs on the developer machine before every push to `main`. There is no hosted CI.
 
 
-`gofmt` and `golangci-lint`, `go test -race ./...`, coverage thresholds (NFR-10), `govulncheck`, OpenAPI validation, container build (`make image`). Load tests run on demand, not on every push.
+`gofmt` and `golangci-lint`, `go test -race ./...`, coverage thresholds (NFR-10), `govulncheck`, OpenAPI validation, container build (`make image`), end to end (`make e2e`). Load tests run on demand, not on every push.

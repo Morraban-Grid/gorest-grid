@@ -35,19 +35,27 @@ func (s *Store) inTx(ctx context.Context, fn func(context.Context, pgx.Tx) error
 
 // LockSlot implements the locking protocol of the design (ADR-002).
 func (s *Store) LockSlot(ctx context.Context, slotID uuid.UUID, fn func(service.SlotTx) error) error {
-	return s.inTx(ctx, func(ctx context.Context, tx pgx.Tx) error {
+	var expired int
+	err := s.inTx(ctx, func(ctx context.Context, tx pgx.Tx) error {
 		locked, err := s.lock(ctx, tx, slotID)
 		if err != nil {
 			return err
 		}
+		expired = locked.expired
 		return fn(locked)
 	})
+	if err == nil {
+		s.expiryObserver(expired)
+	}
+	return err
 }
 
 type slotTx struct {
 	tx   pgx.Tx
 	now  time.Time
 	slot domain.Slot
+
+	expired int // holds expired when the lock was taken
 }
 
 // lock locks the slot row, reads the time and expires its overdue holds.
@@ -67,7 +75,7 @@ func (s *Store) lock(ctx context.Context, tx pgx.Tx, id uuid.UUID) (*slotTx, err
 		s.fixedTime()).Scan(&locked.now); err != nil {
 		return nil, fmt.Errorf("read time: %w", err)
 	}
-	if _, err := locked.expireOverdue(ctx); err != nil {
+	if locked.expired, err = locked.expireOverdue(ctx); err != nil {
 		return nil, err
 	}
 	return locked, nil

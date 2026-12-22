@@ -25,14 +25,32 @@ type Dependencies struct {
 	Keys      Authenticator
 	Slots     SlotService
 	Holds     HoldService
+	Metrics   Metrics // optional
 }
+
+// Metrics records what the HTTP layer observes and serves the result.
+type Metrics interface {
+	ObserveRequest(method, route string, status int, took time.Duration)
+	CountCreation(replayed bool, err error)
+	Handler() http.Handler
+}
+
+type noMetrics struct{}
+
+func (noMetrics) ObserveRequest(string, string, int, time.Duration) {}
+func (noMetrics) CountCreation(bool, error)                         {}
+func (noMetrics) Handler() http.Handler                             { return http.NotFoundHandler() }
 
 // NewRouter builds the HTTP handler of the service.
 func NewRouter(deps Dependencies) http.Handler {
 	logger := deps.Logger
+	metrics := deps.Metrics
+	if metrics == nil {
+		metrics = noMetrics{}
+	}
 	api := http.NewServeMux()
 	slotHandlers{logger: logger, slots: deps.Slots}.register(api)
-	holdHandlers{logger: logger, holds: deps.Holds}.register(api)
+	holdHandlers{logger: logger, holds: deps.Holds, metrics: metrics}.register(api)
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) {
@@ -49,10 +67,11 @@ func NewRouter(deps Dependencies) http.Handler {
 		}
 		writeStatus(w, http.StatusOK, `{"status":"ready"}`)
 	})
+	mux.Handle("GET /metrics", metrics.Handler())
 	// Everything under /v1 is authenticated, including unknown routes.
 	mux.Handle("/v1/", authenticate(deps.Keys, problemRoutes(api)))
 
-	return withRequestLog(logger, withRecover(logger, problemRoutes(mux)))
+	return withRequestLog(logger, metrics, withRecover(logger, problemRoutes(mux)))
 }
 
 // problemRoutes replaces the plain text 404 and 405 answers of ServeMux with
@@ -60,6 +79,7 @@ func NewRouter(deps Dependencies) http.Handler {
 func problemRoutes(mux *http.ServeMux) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		handler, pattern := mux.Handler(r)
+		recordRoute(r.Context(), pattern)
 		if pattern != "" {
 			mux.ServeHTTP(w, r)
 			return

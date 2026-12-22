@@ -1,4 +1,7 @@
 version: "2"
+run:
+  build-tags:
+    - e2e
 linters:
   default: standard
   enable:
@@ -12,10 +15,10 @@ linters:
     - unparam
   exclusions:
     rules:
-      # Tests pick random operations; nothing there is a secret.
+      # Tests use random operations, public development passwords and docker.
       - path: _test\.go
         linters: [gosec]
-        text: G404
+        text: G(101|204|404)
 formatters:
   enable:
     - gofmt

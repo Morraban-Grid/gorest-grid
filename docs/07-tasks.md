@@ -41,7 +41,7 @@ Each task includes its tests. Done means: listed cases pass, lint is clean, docs
 
 | Task | Description | Depends on | Test cases |
 |---|---|---|---|
-| [ ] T-17 | Metrics and log review | T-12 | TC-67 |
-| [ ] T-18 | End-to-end suite, including instance kill | T-16, T-17 | TC-58, 72, 73 |
-| [ ] T-19 | k6 load tests; record results | T-18 | TC-70, 71 |
-| [ ] T-20 | README quickstart and examples, tag v1.0.0 | T-19 | |
+| [x] T-17 | Metrics and log review | T-12 | TC-67 |
+| [x] T-18 | End-to-end suite, including instance kill | T-16, T-17 | TC-58, 72, 73 |
+| [x] T-19 | k6 load tests; record results | T-18 | TC-70, 71 |
+| [x] T-20 | README quickstart and examples, tag v1.0.0 | T-19 | |
