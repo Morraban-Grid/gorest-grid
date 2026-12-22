@@ -4,7 +4,7 @@ A REST API, written in Go, for reservations with **temporary inventory holds**.
 
 A client places a hold on limited inventory (seats, appointment times, rental units), has a short window to confirm it, and loses it automatically if it does not. The service guarantees that inventory is never oversold, however many requests compete for it.
 
-> **Status: v1.0.0.** All planned features are implemented. See the [load test results](docs/08-load-results.md). See the [task plan](docs/07-tasks.md).
+> **Status: v1.0.1.** All planned features are implemented. See the [load test results](docs/08-load-results.md). See the [task plan](docs/07-tasks.md).
 
 ## Core flow
 
